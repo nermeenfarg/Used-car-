@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligent Used Car Valuation | Nermeen Farg</title>
+<style>
+body{background:#000;color:#fff;font-family:Arial,sans-serif;margin:0;padding:0}
+.header{text-align:center;padding:40px 20px;border-bottom:2px solid #D4AF37}
+.header h1{font-size:32px;margin:10px 0}.header p{color:#A8893A;font-size:18px}
+.kpis{display:flex;flex-wrap:wrap;justify-content:center;gap:15px;padding:25px}
+.card{background:#0A0A0A;border:1px solid #D4AF37;border-radius:12px;padding:20px;width:200px;text-align:center}
+.card h2{color:#FFD700;font-size:28px;margin:5px 0}.card p{color:#A8893A;margin:0}
+.section{max-width:1000px;margin:auto;padding:30px 20px}
+.section h2{color:#FFD700;border-left:5px solid #D4AF37;padding-left:10px}
+.section p{line-height:1.7;color:#ddd}
+img{width:100%;border:2px solid #D4AF37;border-radius:12px;margin:15px 0}
+.footer{text-align:center;padding:30px;color:#A8893A;border-top:1px solid #D4AF37}
+a{color:#FFD700}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>🚗 Intelligent Used Car Valuation</h1>
+<p style="color:#D4AF37">How Mileage, Year & Brand Affect Used Car Price</p>
+<p>SQL Server | Power BI | DAX | Star Skima | 55 Measures</p>
+<p><b>Team:</b> Nermeen Elsayed Mohamed Farg | Nehal Atiya Abdo Mahmoud | Ahmed Sobhy Mohamed Eid<br>Supervisor: Eng. Ahmed Ayman | ITC - DEPI | 2026 / 2027</p>
+</div>
+<div class="kpis">
+<div class="card"><p>Total Cars</p><h2>188,533</h2></div>
+<div class="card"><p>Brands</p><h2>58</h2></div>
+<div class="card"><p>Models</p><h2>1,893</h2></div>
+<div class="card"><p>Average Price</p><h2>$43,878</h2></div>
+<div class="card"><p>Median Price</p><h2>$30,830</h2></div>
+<div class="card"><p>Average Mileage</p><h2>65,705</h2></div>
+<div class="card"><p>Most Listed Brand</p><h2>Ford</h2><p>23,088</p></div>
+<div class="card"><p>Clean Title</p><h2>88.6%</h2></div>
+</div>
+<div class="section">
+<img src="cover.jpg">
+<h2>📖 About The Project</h2>
+<p>We took a public file of <b>188,533 used car listings</b> with 13 columns, cleaned it in SQL Server, reshaped it into a <b>Star Skima</b> with one fact table and seven dimensions, and built <b>55 DAX measures</b> to answer 10 business questions about price, mileage, condition, brand position and model year movement.</p>
+<p>No row was deleted. Every listing is counted once. 188,533 rows in raw load, staging and final table. Zero orphan rows.</p>
+<h2>📈 1. Market Overview</h2>
+<img src="market overview.jpg">
+<p><b>Insight:</b> Ford is the king with 23,088 listings. Gasoline dominates. Median price drops as mileage increases. Black 48,687 and White 43,815 are half the market.</p>
+<h2>🔧 2. Vehicle Condition & Specifications</h2>
+<img src="condition.jpg">
+<p><b>Insight:</b> 88.6% Clean Title, 22.0% Accident Reported, 11.4% Title Unknown. Cars with accident lose almost 48% of price. Average Horsepower 343 HP.</p>
+<h2>💰 3. Brand & Price Intelligence</h2>
+<img src="price.jpg">
+<p><b>Insight:</b> Median Price by Era: 2020+ = $51K, 2015-2019 = $31K, 2010-2014 = $16K. The extreme price $2,954,083 is flagged as outlier, not deleted. Outlier-free measures show the real market.</p>
+<h2>⭐ 4. Star Skima - Data Model</h2>
+<img src="Star Skima.jpg">
+<p><b>Fact:</b> Fact_UsedCars - One row per listing, CarID<br><b>7 Dimensions:</b> Dim_Vehicle, Dim_Year, Dim_Condition, Dim_Powertrain, Dim_Color, Dim_PriceBand, Dim_MileageBand<br>Relationship: One-to-Many, Single Direction, Readable Text Keys</p>
+<h2>🛠️ Tools</h2>
+<p>SQL Server - T-SQL, BULK INSERT, TRY_CAST | Power Query | Power BI Desktop - DAX | Obsidian Gold Theme - Black #000000 + Gold #D4AF37</p>
+<h2>👩‍💻 Author</h2>
+<p><b>Nermeen Farg</b> - Data Analyst | Power BI | SQL<br><a href="https://github.com/nermeenfarg">All Projects</a> | <a href="https://github.com/nermeenfarg/Used-car-">Source Code</a></p>
+</div>
+<div class="footer">Graduation Project Book - ITC | DEPI | Academic Year 2026 / 2027</div>
+</body>
+</html>
