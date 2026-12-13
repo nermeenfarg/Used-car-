@@ -1,0 +1,510 @@
+createOrReplace
+	table _Measures
+		column Dummy
+			dataType: int64
+			isHidden
+			summarizeBy: none
+			sourceColumn: [Dummy]
+		partition _Measures = calculated
+			mode: import
+			source = ROW ( "Dummy", 1 )
+		measure 'Total Cars' = ```
+				// Number of listings in the current filter context (0 instead of blank).
+				COALESCE ( COUNTROWS ( Fact_UsedCars ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Total Brands' = ```
+				// Distinct brands that actually have listings under the current filters (respects year slicers despite single-direction filtering).
+				COUNTROWS ( FILTER ( VALUES ( Dim_Vehicle[Brand] ), [Total Cars] > 0 ) )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Total Models' = ```
+				// Distinct model names that have listings under the current filters.
+				COUNTROWS ( FILTER ( VALUES ( Dim_Vehicle[Model] ), [Total Cars] > 0 ) )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Average Price' = ```
+				// Mean listing price; returns 0 (not blank) when nothing is selected.
+				COALESCE ( AVERAGE ( Fact_UsedCars[Price] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Median Price' = ```
+				// Median listing price - robust to the extreme price outliers.
+				COALESCE ( MEDIAN ( Fact_UsedCars[Price] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Highest Price' = ```
+				// Maximum listing price in context (raw data - includes the 2,954,083 placeholder).
+				COALESCE ( MAX ( Fact_UsedCars[Price] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Lowest Price' = ```
+				// Minimum listing price in context.
+				COALESCE ( MIN ( Fact_UsedCars[Price] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Average Mileage' = ```
+				// Mean odometer reading in context.
+				COALESCE ( AVERAGE ( Fact_UsedCars[Mileage] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Most Listed Brand' = ```
+				// Brand with the most listings in context (ties broken alphabetically).
+				VAR BrandTable =
+				    FILTER (
+				        ADDCOLUMNS ( VALUES ( Dim_Vehicle[Brand] ), "@Cars", [Total Cars] ),
+				        [@Cars] > 0
+				    )
+				VAR TopBrand = TOPN ( 1, BrandTable, [@Cars], DESC, Dim_Vehicle[Brand], ASC )
+				RETURN
+				    COALESCE ( MAXX ( TopBrand, Dim_Vehicle[Brand] ), "N/A" )
+				```
+			displayFolder: Market Overview
+
+		measure 'Most Listed Brand - Cars' = ```
+				// Listing count of the most listed brand.
+				VAR BrandTable =
+				    ADDCOLUMNS ( VALUES ( Dim_Vehicle[Brand] ), "@Cars", [Total Cars] )
+				RETURN
+				    COALESCE ( MAXX ( BrandTable, [@Cars] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Most Listed Brand - Share %' = ```
+				// Most listed brand's share of all listings in context.
+				DIVIDE ( [Most Listed Brand - Cars], [Total Cars], 0 )
+				```
+			displayFolder: Market Overview
+			formatString: 0.0%
+
+		measure 'Latest Model Year' = ```
+				// Newest model year that has listings in the current context (2024 when all years are selected).
+				COALESCE ( MAX ( Fact_UsedCars[ModelYear] ), 0 )
+				```
+			displayFolder: Market Overview
+			formatString: 0
+
+		measure 'Previous Model Year' = ```
+				// Latest model year minus 1 (integer logic - no date functions).
+				VAR CurrentYear = [Latest Model Year]
+				RETURN
+				    IF ( CurrentYear = 0, 0, CurrentYear - 1 )
+				```
+			displayFolder: Market Overview
+			formatString: 0
+
+		measure 'YoY Comparison Label' = ```
+				// Text subtitle such as '2024 vs 2023' for the YoY cards.
+				[Latest Model Year] & " vs " & [Previous Model Year]
+				```
+			displayFolder: Market Overview
+
+		measure 'Selected Model Year Label' = ```
+				// Card/title text: 'All Model Years', a single year, or a year range.
+				VAR MinYear = MIN ( Dim_Year[ModelYear] )
+				VAR MaxYear = MAX ( Dim_Year[ModelYear] )
+				RETURN
+				    IF (
+				        ISCROSSFILTERED ( Dim_Year[ModelYear] ),
+				        IF ( MinYear = MaxYear, FORMAT ( MinYear, "0" ), MinYear & " - " & MaxYear ),
+				        "All Model Years"
+				    )
+				```
+			displayFolder: Market Overview
+
+		measure 'Cars - Latest Model Year' = ```
+				// Listings in the latest model year (ignores the year slicer so the YoY base is stable).
+				VAR CurrentYear = [Latest Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Total Cars], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = CurrentYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Cars - Previous Model Year' = ```
+				// Listings in the model year before the latest one.
+				VAR PrevYear = [Previous Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Total Cars], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = PrevYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Cars YoY %' = ```
+				// Listing-count change, latest vs previous model year (0 when no prior year).
+				DIVIDE ( [Cars - Latest Model Year] - [Cars - Previous Model Year], [Cars - Previous Model Year], 0 )
+				```
+			displayFolder: Market Overview
+			formatString: +0.0%;-0.0%;0.0%
+
+		measure 'Avg Price - Latest Model Year' = ```
+				// Average price of the latest model year in context.
+				VAR CurrentYear = [Latest Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Average Price], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = CurrentYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Avg Price - Previous Model Year' = ```
+				// Average price of the model year before the latest one.
+				VAR PrevYear = [Previous Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Average Price], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = PrevYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: \$#,0
+
+		measure 'Avg Price YoY %' = ```
+				// Average-price change, latest vs previous model year.
+				DIVIDE ( [Avg Price - Latest Model Year] - [Avg Price - Previous Model Year], [Avg Price - Previous Model Year], 0 )
+				```
+			displayFolder: Market Overview
+			formatString: +0.0%;-0.0%;0.0%
+
+		measure 'Avg Mileage - Latest Model Year' = ```
+				// Average mileage of the latest model year in context.
+				VAR CurrentYear = [Latest Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Average Mileage], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = CurrentYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Avg Mileage - Previous Model Year' = ```
+				// Average mileage of the model year before the latest one.
+				VAR PrevYear = [Previous Model Year]
+				RETURN
+				    COALESCE (
+				        CALCULATE ( [Average Mileage], REMOVEFILTERS ( Dim_Year ), Dim_Year[ModelYear] = PrevYear ),
+				        0
+				    )
+				```
+			displayFolder: Market Overview
+			formatString: #,0
+
+		measure 'Avg Mileage YoY %' = ```
+				// Average-mileage change, latest vs previous model year.
+				DIVIDE ( [Avg Mileage - Latest Model Year] - [Avg Mileage - Previous Model Year], [Avg Mileage - Previous Model Year], 0 )
+				```
+			displayFolder: Market Overview
+			formatString: +0.0%;-0.0%;0.0%
+
+		measure 'YoY Sample Note' = ```
+				// Warns when the latest model year has too few listings for a meaningful YoY (under 500).
+				VAR LatestCars = [Cars - Latest Model Year]
+				RETURN
+				    IF (
+				        LatestCars > 0 && LatestCars < 500,
+				        "Low sample: " & FORMAT ( LatestCars, "#,0" ) & " listings in " & [Latest Model Year],
+				        ""
+				    )
+				```
+			displayFolder: Market Overview
+
+		measure 'Accident Reported Cars' = ```
+				// Listings with an accident reported.
+				COALESCE (
+				    CALCULATE ( [Total Cars], Dim_Condition[AccidentHistory] = "Accident Reported" ),
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: #,0
+
+		measure 'No Accident Cars' = ```
+				// Listings with no accident reported.
+				COALESCE (
+				    CALCULATE ( [Total Cars], Dim_Condition[AccidentHistory] = "No Accident" ),
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: #,0
+
+		measure 'Accident Rate %' = ```
+				// Share of listings with an accident reported.
+				DIVIDE ( [Accident Reported Cars], [Total Cars], 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'No Accident %' = ```
+				// Share of listings with no accident reported.
+				DIVIDE ( [No Accident Cars], [Total Cars], 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Clean Title Cars' = ```
+				// Listings with a confirmed clean title.
+				COALESCE (
+				    CALCULATE ( [Total Cars], Dim_Condition[TitleStatus] = "Clean Title" ),
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: #,0
+
+		measure 'Clean Title %' = ```
+				// Share of listings with a confirmed clean title (the rest are 'Title Unknown', not 'No').
+				DIVIDE ( [Clean Title Cars], [Total Cars], 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Clean Title & No Accident %' = ```
+				// Share of listings that are both clean-title and accident-free.
+				DIVIDE (
+				    CALCULATE (
+				        [Total Cars],
+				        Dim_Condition[AccidentHistory] = "No Accident",
+				        Dim_Condition[TitleStatus] = "Clean Title"
+				    ),
+				    [Total Cars],
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Median Mileage' = ```
+				// Median odometer reading in context.
+				COALESCE ( MEDIAN ( Fact_UsedCars[Mileage] ), 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: #,0
+
+		measure 'High Mileage Share % (100K+)' = ```
+				// Share of listings with 100,000 or more on the odometer.
+				DIVIDE (
+				    CALCULATE ( [Total Cars], Fact_UsedCars[Mileage] >= 100000 ),
+				    [Total Cars],
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Average Model Year' = ```
+				// Average model year of listings in context.
+				COALESCE ( AVERAGE ( Fact_UsedCars[ModelYear] ), 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0
+
+		measure 'Average Horsepower' = ```
+				// Mean horsepower of listings that have a value (about 17.6% of rows have none).
+				COALESCE ( AVERAGE ( Fact_UsedCars[Horsepower] ), 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: #,0
+
+		measure 'Electric Share %' = ```
+				// Share of listings that are fully electric.
+				DIVIDE (
+				    CALCULATE ( [Total Cars], Dim_Powertrain[IsElectric] = 1 ),
+				    [Total Cars],
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Turbo Share %' = ```
+				// Share of listings with a turbocharged engine.
+				DIVIDE (
+				    CALCULATE ( [Total Cars], Dim_Powertrain[IsTurbo] = 1 ),
+				    [Total Cars],
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Avg Price - No Accident' = ```
+				// Average price of accident-free listings.
+				COALESCE (
+				    CALCULATE ( [Average Price], Dim_Condition[AccidentHistory] = "No Accident" ),
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: \$#,0
+
+		measure 'Avg Price - Accident Reported' = ```
+				// Average price of listings with an accident reported.
+				COALESCE (
+				    CALCULATE ( [Average Price], Dim_Condition[AccidentHistory] = "Accident Reported" ),
+				    0
+				)
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: \$#,0
+
+		measure 'Accident Price Discount %' = ```
+				// How much cheaper accident listings are than accident-free ones, on average.
+				DIVIDE ( [Avg Price - No Accident] - [Avg Price - Accident Reported], [Avg Price - No Accident], 0 )
+				```
+			displayFolder: Vehicle Condition & Specifications
+			formatString: 0.0%
+
+		measure 'Brand Market Share %' = ```
+				// Brand's share of all listings (keeps year/fuel slicers, removes the brand/model filter).
+				DIVIDE (
+				    [Total Cars],
+				    CALCULATE ( [Total Cars], REMOVEFILTERS ( Dim_Vehicle ) ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0.0%
+
+		measure 'Brand Rank by Listings' = ```
+				// Rank of the brand by listing count among the brands currently selected.
+				COALESCE (
+				    IF (
+				        HASONEVALUE ( Dim_Vehicle[Brand] ),
+				        RANKX ( ALLSELECTED ( Dim_Vehicle[Brand] ), [Total Cars], , DESC, DENSE )
+				    ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0
+
+		measure 'Brand Rank by Avg Price' = ```
+				// Rank of the brand by average price among the brands currently selected.
+				COALESCE (
+				    IF (
+				        HASONEVALUE ( Dim_Vehicle[Brand] ),
+				        RANKX ( ALLSELECTED ( Dim_Vehicle[Brand] ), [Average Price], , DESC, DENSE )
+				    ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0
+
+		measure 'Market Average Price' = ```
+				// Average price across ALL brands under the current non-brand filters.
+				CALCULATE ( [Average Price], REMOVEFILTERS ( Dim_Vehicle ) )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: \$#,0
+
+		measure 'Brand vs Market Price %' = ```
+				// Brand's average price above/below the market average (raw prices).
+				DIVIDE ( [Average Price] - [Market Average Price], [Market Average Price], 0 )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: +0.0%;-0.0%;0.0%
+
+		measure 'Price Outlier Cars' = ```
+				// Listings flagged as suspicious price (file flag or the 2,954,083 placeholder).
+				COALESCE (
+				    CALCULATE ( [Total Cars], Fact_UsedCars[IsPriceOutlier] = 1 ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: #,0
+
+		measure 'Price Outlier %' = ```
+				// Share of listings flagged as price outliers.
+				DIVIDE ( [Price Outlier Cars], [Total Cars], 0 )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0.00%
+
+		measure 'Avg Price (Excl. Outliers)' = ```
+				// Mean price after removing flagged outliers - the realistic market average.
+				COALESCE (
+				    CALCULATE ( AVERAGE ( Fact_UsedCars[Price] ), Fact_UsedCars[IsPriceOutlier] = 0 ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: \$#,0
+
+		measure 'Median Price (Excl. Outliers)' = ```
+				// Median price after removing flagged outliers.
+				COALESCE (
+				    CALCULATE ( MEDIAN ( Fact_UsedCars[Price] ), Fact_UsedCars[IsPriceOutlier] = 0 ),
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: \$#,0
+
+		measure 'Market Avg Price (Excl. Outliers)' = ```
+				// Outlier-free average price across all brands under the current non-brand filters.
+				CALCULATE ( [Avg Price (Excl. Outliers)], REMOVEFILTERS ( Dim_Vehicle ) )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: \$#,0
+
+		measure 'Brand vs Market % (Excl. Outliers)' = ```
+				// Brand's outlier-free average price above/below the outlier-free market average.
+				DIVIDE ( [Avg Price (Excl. Outliers)] - [Market Avg Price (Excl. Outliers)], [Market Avg Price (Excl. Outliers)], 0 )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: +0.0%;-0.0%;0.0%
+
+		measure 'Premium Share % (100K+)' = ```
+				// Share of listings priced at $100,000 or more.
+				DIVIDE (
+				    CALCULATE ( [Total Cars], Fact_UsedCars[Price] >= 100000 ),
+				    [Total Cars],
+				    0
+				)
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0.0%
+
+		measure 'Price P90' = ```
+				// 90th-percentile price - the entry point of the top 10% of listings.
+				COALESCE ( PERCENTILE.INC ( Fact_UsedCars[Price], 0.9 ), 0 )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: \$#,0
+
+		measure 'Price Spread (P90 / Median)' = ```
+				// How stretched the market is: P90 price as a multiple of the median.
+				DIVIDE ( [Price P90], [Median Price], 0 )
+				```
+			displayFolder: Brand & Price Intelligence
+			formatString: 0.00"x"
+
